@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QueryBuilder MVP - 무설치/노코드 비주얼 쿼리 빌더</title>
+  <!-- Google Fonts: Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Noto Sans KR', 'sans-serif'],
+            mono: ['Fira Code', 'monospace'],
+          },
+        }
+      }
+    }
+  </script>
+  <!-- Custom Premium Styles -->
+  <style>
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a; /* slate-900 */
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155; /* slate-700 */
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569; /* slate-600 */
+    }
+
+    /* Glassmorphism Styles */
+    .glass-card {
+      background: rgba(30, 41, 59, 0.45);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    
+    /* Code Highlighting */
+    .sql-keyword { color: #f472b6; font-weight: 600; } /* pink-400 */
+    .sql-string { color: #34d399; } /* emerald-400 */
+    .sql-number { color: #fb923c; } /* amber-400 */
+    .sql-table { color: #a78bfa; font-weight: 500; } /* violet-400 */
+    .sql-column { color: #38bdf8; } /* sky-400 */
+    .sql-operator { color: #e2e8f0; } /* slate-200 */
+    .sql-symbol { color: #94a3b8; } /* slate-400 */
+    
+    /* Accent Pulse for Copy Alert */
+    @keyframes copy-pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .copied-pulse {
+      animation: copy-pulse 0.3s ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur-md sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <!-- Logo Icon -->
+        <div class="h-10 w-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.58 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.58 4 8 4s8-1.79 8-4M4 7c0-2.21 3.58-4 8-4s8 1.79 8 4m0 5c0 2.21-3.58 4-8 4s-8-1.79-8-4"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight bg-gradient-to-r from-indigo-400 via-violet-300 to-cyan-400 bg-clip-text text-transparent">QueryBuilder <span class="text-xs font-semibold py-0.5 px-2 bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 rounded-full ml-1">MVP</span></h1>
+          <p class="text-xs text-slate-400">무설치/노코드 비주얼 쿼리 빌더</p>
+        </div>
+      </div>
+
+      <!-- Quick Preset Loaders -->
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs text-slate-400 font-medium mr-1">샘플 프리셋:</span>
+        <button onclick="loadPreset('users')" class="preset-btn px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 hover:text-white border border-slate-700 transition duration-200" id="preset-users-btn">
+          고객 (users)
+        </button>
+        <button onclick="loadPreset('orders')" class="preset-btn px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 hover:text-white border border-slate-700 transition duration-200" id="preset-orders-btn">
+          주문 (orders)
+        </button>
+        <button onclick="loadPreset('products')" class="preset-btn px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 hover:text-white border border-slate-700 transition duration-200" id="preset-products-btn">
+          상품 (products)
+        </button>
+      </div>
+
+      <!-- Drag & Drop CSV Loader Button/Area -->
+      <div class="relative">
+        <label for="csv-file-input" class="cursor-pointer group flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700/80 hover:border-slate-500 transition duration-200 shadow-sm" id="csv-dropzone">
+          <svg class="w-4 h-4 text-indigo-400 group-hover:text-indigo-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+          </svg>
+          <span class="text-slate-200 group-hover:text-white">CSV 불러오기</span>
+          <span class="hidden lg:inline text-xs text-slate-400 font-normal border-l border-slate-700 pl-2">파일을 끌어다 놓으세요</span>
+        </label>
+        <input type="file" id="csv-file-input" accept=".csv" class="hidden" onchange="handleCSVSelect(event)">
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Grid -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col lg:flex-row gap-6">
+
+    <!-- Left Panel: Builder Panel (40%) -->
+    <section class="w-full lg:w-5/12 flex flex-col gap-6" aria-label="쿼리 조건 설정 패널">
+      
+      <!-- Table Selection Card -->
+      <div class="glass-card rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center gap-2 mb-4">
+          <span class="flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-500/10 text-indigo-400 font-bold text-xs">1</span>
+          <h2 class="text-sm font-semibold tracking-wide text-slate-200 uppercase">대상 테이블 (FROM)</h2>
+        </div>
+        <div class="relative">
+          <select id="table-select" onchange="handleTableChange(event)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition duration-200 appearance-none cursor-pointer">
+            <!-- Programmatically populated -->
+          </select>
+          <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- SELECT Column Selection Card -->
+      <div class="glass-card rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span class="flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-500/10 text-indigo-400 font-bold text-xs">2</span>
+            <h2 class="text-sm font-semibold tracking-wide text-slate-200 uppercase">조회할 컬럼 (SELECT)</h2>
+          </div>
+          <!-- Toggle All Buttons -->
+          <button onclick="toggleAllColumns()" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium transition duration-200" id="select-all-btn">
+            모두 선택
+          </button>
+        </div>
+
+        <div id="columns-checkbox-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+          <!-- Dynamically populated checkboxes -->
+        </div>
+      </div>
+
+      <!-- WHERE Filter Condition Builder Card -->
+      <div class="glass-card rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span class="flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-500/10 text-indigo-400 font-bold text-xs">3</span>
+            <h2 class="text-sm font-semibold tracking-wide text-slate-200 uppercase font-sans">필터 조건 설정 (WHERE)</h2>
+          </div>
+          
+          <!-- Connective Logic Toggle -->
+          <div class="inline-flex rounded-lg bg-slate-900/80 p-0.5 border border-slate-700/85 text-xs font-semibold">
+            <button onclick="setGlobalConnector('AND')" class="px-3 py-1 rounded-md transition duration-200" id="connector-and-btn">AND</button>
+            <button onclick="setGlobalConnector('OR')" class="px-3 py-1 rounded-md transition duration-200" id="connector-or-btn">OR</button>
+          </div>
+        </div>
+
+        <!-- Filter Rows Container -->
+        <div id="where-rows-container" class="space-y-3 mb-4">
+          <!-- Dynamically added WHERE rows -->
+        </div>
+
+        <!-- Empty Filter State -->
+        <div id="where-empty-state" class="text-center py-6 border border-dashed border-slate-700/80 rounded-xl mb-4 bg-slate-950/20">
+          <p class="text-xs text-slate-400">설정된 필터 조건이 없습니다.</p>
+          <p class="text-[10px] text-slate-500 mt-1">조건을 추가하여 데이터를 필터링해 보세요.</p>
+        </div>
+
+        <!-- Add Filter Button -->
+        <button onclick="addFilterRow()" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-slate-200 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-slate-600 rounded-xl transition duration-200">
+          <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+          </svg>
+          조건 추가
+        </button>
+      </div>
+
+      <!-- ORDER BY & LIMIT Card -->
+      <div class="glass-card rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center gap-2 mb-4">
+          <span class="flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-500/10 text-indigo-400 font-bold text-xs">4</span>
+          <h2 class="text-sm font-semibold tracking-wide text-slate-200 uppercase">정렬 및 제한 (ORDER BY & LIMIT)</h2>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Order By Column -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-2 uppercase tracking-wider">정렬 기준</label>
+            <div class="relative">
+              <select id="orderby-select" onchange="handleOrderByChange(event)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 appearance-none cursor-pointer">
+                <!-- Programmatically populated -->
+              </select>
+              <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Order Direction -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-2 uppercase tracking-wider">정렬 방향</label>
+            <div class="flex rounded-xl bg-slate-900 p-0.5 border border-slate-700">
+              <button onclick="setOrderDirection('ASC')" class="flex-1 py-2 rounded-lg text-xs font-medium transition duration-200" id="dir-asc-btn">오름차순 (ASC)</button>
+              <button onclick="setOrderDirection('DESC')" class="flex-1 py-2 rounded-lg text-xs font-medium transition duration-200" id="dir-desc-btn">내림차순 (DESC)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Limit Limit Rows -->
+        <div class="mt-4 pt-4 border-t border-slate-800">
+          <div class="flex items-center justify-between">
+            <label for="limit-input" class="text-xs font-semibold text-slate-400 uppercase tracking-wider">출력 최대 행 제한 (LIMIT)</label>
+            <div class="relative w-28">
+              <input type="number" id="limit-input" oninput="handleLimitChange(event)" min="1" placeholder="전체 출력" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <button onclick="clearLimit()" class="absolute inset-y-0 right-0 pr-2 flex items-center text-slate-500 hover:text-slate-300" title="제한 초기화">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Right Panel: Display Panel (60%) -->
+    <section class="w-full lg:w-7/12 flex flex-col gap-6" aria-label="쿼리 생성 및 실행 결과 패널">
+      
+      <!-- Generated SQL Section -->
+      <div class="glass-card rounded-2xl border border-slate-800 overflow-hidden shadow-sm">
+        <div class="flex items-center justify-between px-5 py-4 bg-slate-950/65 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+            </svg>
+            <h2 class="text-sm font-semibold tracking-wide text-slate-200 uppercase font-mono">Generated SQL</h2>
+          </div>
+          <!-- Copy Button -->
+          <button onclick="copySQLToClipboard()" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700/80 rounded-lg transition duration-200 active:scale-95" id="copy-sql-btn">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" id="copy-icon">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+            </svg>
+            <span id="copy-btn-text">복사하기</span>
+          </button>
+        </div>
+        <div class="p-5 bg-slate-950 font-mono text-xs sm:text-sm leading-relaxed overflow-x-auto select-all min-h-[90px] flex items-center">
+          <pre class="w-full text-slate-300 whitespace-pre-wrap break-all" id="sql-display-code"></pre>
+        </div>
+      </div>
+
+      <!-- Natural Language Explanator Card -->
+      <div class="relative rounded-2xl p-0.5 overflow-hidden bg-gradient-to-r from-indigo-500/30 via-violet-500/25 to-cyan-500/30 shadow-md">
+        <div class="bg-slate-950/95 backdrop-blur-md rounded-[14px] p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <!-- AI Pulsing Magic Sparkle Icon -->
+              <span class="relative flex h-3 w-3">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-3 w-3 bg-violet-500"></span>
+              </span>
+              <h2 class="text-xs font-bold tracking-wider text-slate-300 uppercase">AI 자연어 번역 해설</h2>
+            </div>
+            <span class="text-[10px] text-slate-400 px-2 py-0.5 rounded-full bg-slate-800/80 border border-slate-700/50">실시간 역번역</span>
+          </div>
+          <div class="text-slate-300 leading-relaxed text-sm" id="natural-language-text">
+            <!-- Programmatically rendered explanation in Korean -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Data Preview Section -->
+      <div class="glass-card rounded-2xl border border-slate-800 overflow-hidden shadow-sm flex-1 flex flex-col min-h-[300px]">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between px-5 py-4 bg-slate-950/65 border-b border-slate-800 gap-3">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+            </svg>
+            <h2 class="text-sm font-semibold tracking-wide text-slate-200 uppercase">실시간 결과 테이블</h2>
+            <span class="ml-2 px-2 py-0.5 text-xs bg-indigo-500/10 border border-indigo-500/30 rounded-full text-indigo-300 font-bold" id="results-count-badge">0건</span>
+          </div>
+
+          <!-- Download CSV Button -->
+          <button onclick="exportToCSV()" class="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-400 hover:text-white hover:bg-emerald-500/15 border border-emerald-500/30 hover:border-emerald-500/60 rounded-lg transition duration-200 active:scale-95" id="download-csv-btn">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+            </svg>
+            CSV 다운로드
+          </button>
+        </div>
+
+        <!-- Scrollable Table Container -->
+        <div class="flex-1 overflow-x-auto relative overflow-y-auto max-h-[400px]" id="table-container">
+          <table class="w-full text-left border-collapse text-xs select-text">
+            <thead class="bg-slate-950/80 sticky top-0 border-b border-slate-800 z-10" id="table-header">
+              <!-- Dynamically populated headers -->
+            </thead>
+            <tbody class="divide-y divide-slate-800/60" id="table-body">
+              <!-- Dynamically populated rows -->
+            </tbody>
+          </table>
+
+          <!-- Empty Preview State -->
+          <div id="table-empty-state" class="hidden absolute inset-0 flex flex-col items-center justify-center p-8 bg-slate-900/60 backdrop-blur-[1px]">
+            <svg class="w-12 h-12 text-slate-600 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            <h3 class="text-sm font-semibold text-slate-400">일치하는 결과 없음</h3>
+            <p class="text-xs text-slate-500 mt-1">설정한 필터 조건과 일치하는 데이터가 데이터베이스에 존재하지 않습니다.</p>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800/80 py-4 bg-slate-950/30 text-center text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <p>MIT License &copy; 2026 QueryBuilder. 모든 데이터는 브라우저 내부 메모리에서만 안전하게 연산됩니다.</p>
+      <p class="text-[10px] text-slate-600">Tailwind CSS &middot; Google Fonts (Noto Sans KR)</p>
+    </div>
+  </footer>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition duration-300 ease-out bg-indigo-600 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg border border-indigo-400/30 flex items-center gap-2 pointer-events-none">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+    </svg>
+    <span id="toast-message">알림</span>
+  </div>
+
+  <!-- JavaScript Logic -->
+  <script>
+    // ==========================================
+    // 1. 가상 데이터베이스 구조 & 프리셋 데이터
+    // ==========================================
+    const PRESET_DATABASES = {
+      users: {
+        name: "users",
+        friendlyName: "고객 (users)",
+        schema: [
+          { name: "id", friendlyName: "회원ID", type: "number" },
+          { name: "name", friendlyName: "이름", type: "string" },
+          { name: "email", friendlyName: "이메일", type: "string" },
+          { name: "region", friendlyName: "지역", type: "string" },
+          { name: "signup_date", friendlyName: "가입일", type: "date" }
+        ],
+        data: [
+          { id: 1, name: "김철수", email: "chulsoo@gmail.com", region: "서울", signup_date: "2026-01-10" },
+          { id: 2, name: "이영희", email: "younghee@naver.com", region: "경기", signup_date: "2026-01-15" },
+          { id: 3, name: "박민수", email: "minsu@daum.net", region: "부산", signup_date: "2026-02-01" },
+          { id: 4, name: "최지우", email: "jiwoo@kakao.com", region: "서울", signup_date: "2026-02-14" },
+          { id: 5, name: "정우성", email: "woosung@naver.com", region: "대전", signup_date: "2026-02-28" },
+          { id: 6, name: "한효주", email: "hyoju@gmail.com", region: "경기", signup_date: "2026-03-05" },
+          { id: 7, name: "이정재", email: "jungjae@gmail.com", region: "인천", signup_date: "2026-03-12" },
+          { id: 8, name: "송혜교", email: "hyekyo@naver.com", region: "대구", signup_date: "2026-03-25" },
+          { id: 9, name: "공유", email: "gongyoo@kakao.com", region: "부산", signup_date: "2026-04-02" },
+          { id: 10, name: "아이유", email: "iu@gmail.com", region: "제주", signup_date: "2026-04-15" },
+          { id: 11, name: "손흥민", email: "sonny@gmail.com", region: "강원", signup_date: "2026-05-01" },
+          { id: 12, name: "김연아", email: "yuna@naver.com", region: "서울", signup_date: "2026-05-10" }
+        ]
+      },
+      orders: {
+        name: "orders",
+        friendlyName: "주문 (orders)",
+        schema: [
+          { name: "order_id", friendlyName: "주문ID", type: "number" },
+          { name: "user_id", friendlyName: "회원ID", type: "number" },
+          { name: "product_name", friendlyName: "상품명", type: "string" },
+          { name: "amount", friendlyName: "결제금액", type: "number" },
+          { name: "order_status", friendlyName: "주문상태", type: "string" },
+          { name: "order_date", friendlyName: "주문일", type: "date" }
+        ],
+        data: [
+          { order_id: 1001, user_id: 1, product_name: "무선 기계식 키보드", amount: 129000, order_status: "배송완료", order_date: "2026-02-05" },
+          { order_id: 1002, user_id: 2, product_name: "버티컬 마우스", amount: 59000, order_status: "배송중", order_date: "2026-02-16" },
+          { order_id: 1003, user_id: 4, product_name: "4K 모니터 27인치", amount: 389000, order_status: "배송완료", order_date: "2026-02-18" },
+          { order_id: 1004, user_id: 3, product_name: "노이즈캔슬링 헤드폰", amount: 299000, order_status: "배송준비", order_date: "2026-03-01" },
+          { order_id: 1005, user_id: 6, product_name: "C타입 고속충전기", amount: 25000, order_status: "배송완료", order_date: "2026-03-08" },
+          { order_id: 1006, user_id: 5, product_name: "가죽 노트북 파우치", amount: 45000, order_status: "취소됨", order_date: "2026-03-10" },
+          { order_id: 1007, user_id: 8, product_name: "듀얼 모니터 암", amount: 89000, order_status: "배송완료", order_date: "2026-03-28" },
+          { order_id: 1008, user_id: 10, product_name: "스마트 워치 스트랩", amount: 19000, order_status: "배송완료", order_date: "2026-04-20" },
+          { order_id: 1009, user_id: 12, product_name: "무선 기계식 키보드", amount: 129000, order_status: "배송중", order_date: "2026-05-12" },
+          { order_id: 1010, user_id: 1, product_name: "태블릿 거치대", amount: 32000, order_status: "배송준비", order_date: "2026-05-15" }
+        ]
+      },
+      products: {
+        name: "products",
+        friendlyName: "상품 (products)",
+        schema: [
+          { name: "product_id", friendlyName: "상품ID", type: "number" },
+          { name: "product_name", friendlyName: "상품명", type: "string" },
+          { name: "category", friendlyName: "카테고리", type: "string" },
+          { name: "price", friendlyName: "가격", type: "number" },
+          { name: "stock", friendlyName: "재고", type: "number" }
+        ],
+        data: [
+          { product_id: 2001, product_name: "무선 기계식 키보드", category: "주변기기", price: 129000, stock: 45 },
+          { product_id: 2002, product_name: "버티컬 마우스", category: "주변기기", price: 59000, stock: 120 },
+          { product_id: 2003, product_name: "4K 모니터 27인치", category: "영상기기", price: 389000, stock: 15 },
+          { product_id: 2004, product_name: "노이즈캔슬링 헤드폰", category: "음향기기", price: 299000, stock: 30 },
+          { product_id: 2005, product_name: "C타입 고속충전기", category: "모바일액세서리", price: 25000, stock: 200 },
+          { product_id: 2006, product_name: "가죽 노트북 파우치", category: "패션잡화", price: 45000, stock: 80 },
+          { product_id: 2007, product_name: "듀얼 모니터 암", category: "가구/거치대", price: 89000, stock: 50 },
+          { product_id: 2008, product_name: "스마트 워치 스트랩", category: "모바일액세서리", price: 19000, stock: 350 },
+          { product_id: 2009, product_name: "태블릿 거치대", category: "가구/거치대", price: 32000, stock: 95 },
+          { product_id: 2010, product_name: "스마트 텀블러", category: "생활용품", price: 39000, stock: 110 }
+        ]
+      }
+    };
+
+    // ==========================================
+    // 2. 어플리케이션 상태 (Query Builder State)
+    // ==========================================
+    const database = JSON.parse(JSON.stringify(PRESET_DATABASES)); // Deep copy to avoid mutating presets
+    
+    let queryState = {
+      selectedTable: "users",
+      selectedColumns: [], // Array of column names. Empty means SELECT *
+      globalConnector: "AND", // AND | OR
+      filters: [], // Array of { id, column, operator, value }
+      orderBy: "", // column name
+      orderDirection: "ASC", // ASC | DESC
+      limit: null // null | positive integer
+    };
+
+    // ==========================================
+    // 3. 연산자 정의 (Operators by Data Type)
+    // ==========================================
+    const OPERATORS = {
+      string: [
+        { value: "=", label: "= (일치)" },
+        { value: "!=", label: "!= (불일치)" },
+        { value: "LIKE", label: "LIKE (포함)" },
+        { value: "IN", label: "IN (목록 포함)" }
+      ],
+      number: [
+        { value: "=", label: "= (일치)" },
+        { value: "!=", label: "!= (불일치)" },
+        { value: ">", label: "> (초과)" },
+        { value: "<", label: "< (미만)" },
+        { value: ">=", label: ">= (이상)" },
+        { value: "<=", label: "<= (이하)" }
+      ],
+      date: [
+        { value: "=", label: "= (같은 날)" },
+        { value: "!=", label: "!= (다른 날)" },
+        { value: ">", label: "> (이후)" },
+        { value: "<", label: "< (이전)" },
+        { value: ">=", label: ">= (이후이거나 같음)" },
+        { value: "<=", label: "<= (이전이거나 같음)" }
+      ]
+    };
+
+    // ==========================================
+    // 4. 애플리케이션 초기화
+    // ==========================================
+    window.addEventListener("DOMContentLoaded", () => {
+      // Setup Drag & Drop files
+      setupDragAndDrop();
+      
+      // Load tables to dropdown
+      renderTablesDropdown();
+      
+      // Load default active table presets
+      loadPreset("users");
+    });
+
+    // ==========================================
+    // 5. 드래그 앤 드롭 CSV 연동
+    // ==========================================
+    function setupDragAndDrop() {
+      const dropzone = document.getElementById("csv-dropzone");
+      
+      // Highlight on drag events
+      ["dragenter", "dragover"].forEach(eventName => {
+        window.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          dropzone.classList.add("border-indigo-500", "bg-slate-700/80", "scale-[1.02]", "shadow-lg", "shadow-indigo-500/10");
+        }, false);
+      });
+
+      ["dragleave", "drop"].forEach(eventName => {
+        window.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          dropzone.classList.remove("border-indigo-500", "bg-slate-700/80", "scale-[1.02]", "shadow-lg", "shadow-indigo-500/10");
+        }, false);
+      });
+
+      // Handle file drop
+      window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files.length > 0) {
+          processCSVFile(files[0]);
+        }
+      });
+    }
+
+    function handleCSVSelect(event) {
+      const files = event.target.files;
+      if (files.length > 0) {
+        processCSVFile(files[0]);
+      }
+    }
+
+    function processCSVFile(file) {
+      if (!file.name.endsWith(".csv")) {
+        showToast("오류: CSV 형식의 파일만 지원합니다.", true);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const text = e.target.result;
+        try {
+          const parsed = parseCSV(text);
+          if (parsed.length < 1) {
+            showToast("오류: 빈 CSV 파일입니다.", true);
+            return;
+          }
+
+          const rawHeaders = parsed[0];
+          const rawData = parsed.slice(1);
+          
+          if (rawHeaders.length === 0 || rawHeaders.every(h => !h.trim())) {
+            showToast("오류: 올바른 헤더 정보를 찾을 수 없습니다.", true);
+            return;
+          }
+
+          // Clean headers to be sql friendly
+          const cleanHeaders = rawHeaders.map((h, index) => {
+            let clean = h.trim()
+              .toLowerCase()
+              .replace(/[^a-z0-9_]/gi, "_") // replace non-alphanumeric chars
+              .replace(/^_+|_+$/g, ""); // strip leading/trailing underscores
+            
+            if (!clean || !isNaN(clean[0])) {
+              clean = "column_" + (index + 1);
+            }
+            return clean;
+          });
+
+          // Uniqueness check for clean headers
+          const seen = {};
+          const headers = cleanHeaders.map((h) => {
+            if (seen[h]) {
+              seen[h]++;
+              return `${h}_${seen[h]}`;
+            }
+            seen[h] = 1;
+            return h;
+          });
+
+          // Convert records to objects
+          const rows = rawData.map(row => {
+            const obj = {};
+            headers.forEach((h, index) => {
+              obj[h] = row[index] !== undefined ? row[index].trim() : "";
+            });
+            return obj;
+          });
+
+          // Schema generation with type inference
+          const schema = headers.map((h) => {
+            // Find first non-empty value to infer type
+            let inferredType = "string";
+            for (let i = 0; i < rows.length; i++) {
+              const val = rows[i][h];
+              if (val !== "") {
+                inferredType = inferValueType(val);
+                break;
+              }
+            }
+            
+            // Format column display title
+            const label = rawHeaders[headers.indexOf(h)].trim();
+            
+            return {
+              name: h,
+              friendlyName: label === h ? h : `${label} (${h})`,
+              type: inferredType
+            };
+          });
+
+          // Generate Table Name
+          const tableName = file.name
+            .replace(/\.csv$/i, "")
+            .toLowerCase()
+            .replace(/[^a-z0-9_]/gi, "_")
+            .replace(/^_+|_+$/g, "");
+
+          // Store in our in-memory database
+          database[tableName] = {
+            name: tableName,
+            friendlyName: `${file.name} (${tableName})`,
+            schema: schema,
+            data: rows
+          };
+
+          // Update UI
+          renderTablesDropdown();
+          
+          // Select this uploaded table
+          queryState.selectedTable = tableName;
+          document.getElementById("table-select").value = tableName;
+          
+          handleTableChange({ target: { value: tableName } });
+          showToast(`'${file.name}' 테이블이 로드되었습니다.`);
+
+        } catch (err) {
+          console.error(err);
+          showToast("오류: CSV 파일을 파싱하는 중 오류가 발생했습니다.", true);
+        }
+      };
+      reader.readAsText(file, "EUC-KR"); // Support Korean encoding CSVs
+    }
+
+    // Inference helper
+    function inferValueType(val) {
+      if (!val) return "string";
+      if (!isNaN(val) && !isNaN(parseFloat(val))) return "number";
+      // YYYY-MM-DD format
+      if (/^\d{4}-\d{2}-\d{2}$/.test(val.trim())) return "date";
+      return "string";
+    }
+
+    // CSV parsing regex rules
+    function parseCSV(text) {
+      const lines = [];
+      let row = [""];
+      lines.push(row);
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        const next = text[i + 1];
+
+        if (c === '"') {
+          if (inQuotes && next === '"') {
+            row[row.length - 1] += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (c === ',') {
+          if (inQuotes) {
+            row[row.length - 1] += c;
+          } else {
+            row.push("");
+          }
+        } else if (c === '\r' || c === '\n') {
+          if (inQuotes) {
+            row[row.length - 1] += c;
+          } else {
+            if (c === '\r' && next === '\n') {
+              i++;
+            }
+            row = [""];
+            lines.push(row);
+          }
+        } else {
+          row[row.length - 1] += c;
+        }
+      }
+      
+      return lines
+        .map(r => r.map(cell => cell.trim()))
+        .filter(r => r.length > 0 && !(r.length === 1 && r[0] === ""));
+    }
+
+    // ==========================================
+    // 6. UI 렌더링 함수들
+    // ==========================================
+    
+    // 테이블 선택 드롭다운 갱신
+    function renderTablesDropdown() {
+      const select = document.getElementById("table-select");
+      select.innerHTML = "";
+      
+      Object.keys(database).forEach(key => {
+        const table = database[key];
+        const option = document.createElement("option");
+        option.value = table.name;
+        option.textContent = table.friendlyName;
+        select.appendChild(option);
+      });
+    }
+
+    // 프리셋 로드 버튼 클릭 시
+    function loadPreset(presetName) {
+      if (!database[presetName]) return;
+      
+      // Update UI active buttons
+      const buttons = document.querySelectorAll(".preset-btn");
+      buttons.forEach(btn => {
+        btn.classList.remove("bg-indigo-600", "text-white", "border-indigo-500");
+        btn.classList.add("bg-slate-800", "text-slate-200", "border-slate-700");
+      });
+      
+      const activeBtn = document.getElementById(`preset-${presetName}-btn`);
+      if (activeBtn) {
+        activeBtn.classList.remove("bg-slate-800", "text-slate-200", "border-slate-700");
+        activeBtn.classList.add("bg-indigo-600", "text-white", "border-indigo-500");
+      }
+
+      // Update state & trigger switch
+      queryState.selectedTable = presetName;
+      document.getElementById("table-select").value = presetName;
+      
+      handleTableChange({ target: { value: presetName } });
+    }
+
+    // 활성 테이블 전환 시
+    function handleTableChange(event) {
+      const tableName = event.target.value;
+      queryState.selectedTable = tableName;
+      
+      // Reset SELECT Columns (Default all empty = Select *)
+      queryState.selectedColumns = [];
+      
+      // Reset WHERE filters
+      queryState.filters = [];
+      
+      // Reset ORDER BY (Default empty string, or default first column)
+      queryState.orderBy = "";
+      queryState.orderDirection = "ASC";
+      
+      // Reset LIMIT
+      queryState.limit = null;
+      document.getElementById("limit-input").value = "";
+
+      // Refresh Left UI panels
+      renderColumnsCheckboxes();
+      renderOrderByDropdown();
+      renderFiltersList();
+      
+      // Update Output View
+      updateQueryOutput();
+    }
+
+    // SELECT 컬럼 체크박스 목록 그리기
+    function renderColumnsCheckboxes() {
+      const container = document.getElementById("columns-checkbox-container");
+      container.innerHTML = "";
+      
+      const schema = database[queryState.selectedTable].schema;
+      
+      schema.forEach(col => {
+        const wrapper = document.createElement("label");
+        wrapper.className = "flex items-center gap-3 p-3 rounded-xl bg-slate-900/50 hover:bg-slate-800 border border-slate-800/80 hover:border-slate-700 transition duration-200 cursor-pointer select-none group";
+        
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.value = col.name;
+        checkbox.checked = queryState.selectedColumns.includes(col.name);
+        checkbox.className = "w-4 h-4 rounded text-indigo-600 bg-slate-900 border-slate-700 focus:ring-indigo-500 focus:ring-offset-slate-900 focus:ring-2 cursor-pointer";
+        checkbox.onchange = (e) => handleColumnCheckboxChange(e, col.name);
+        
+        const labelText = document.createElement("div");
+        labelText.className = "flex flex-col";
+        
+        const colNameSpan = document.createElement("span");
+        colNameSpan.className = "text-xs font-semibold text-slate-200 group-hover:text-white transition";
+        colNameSpan.textContent = col.name;
+        
+        const friendlyNameSpan = document.createElement("span");
+        friendlyNameSpan.className = "text-[10px] text-slate-400 font-medium";
+        friendlyNameSpan.textContent = col.friendlyName.includes("(") ? col.friendlyName.split(" (")[0] : col.friendlyName;
+        
+        labelText.appendChild(colNameSpan);
+        labelText.appendChild(friendlyNameSpan);
+        
+        wrapper.appendChild(checkbox);
+        wrapper.appendChild(labelText);
+        
+        container.appendChild(wrapper);
+      });
+
+      // Update Toggle All Button Label
+      updateSelectAllButtonState();
+    }
+
+    function handleColumnCheckboxChange(e, columnName) {
+      if (e.target.checked) {
+        if (!queryState.selectedColumns.includes(columnName)) {
+          queryState.selectedColumns.push(columnName);
+        }
+      } else {
+        queryState.selectedColumns = queryState.selectedColumns.filter(c => c !== columnName);
+      }
+      
+      updateSelectAllButtonState();
+      updateQueryOutput();
+    }
+
+    function toggleAllColumns() {
+      const schema = database[queryState.selectedTable].schema;
+      const allSelected = schema.every(col => queryState.selectedColumns.includes(col.name));
+      
+      if (allSelected) {
+        queryState.selectedColumns = [];
+      } else {
+        queryState.selectedColumns = schema.map(col => col.name);
+      }
+      
+      renderColumnsCheckboxes();
+      updateQueryOutput();
+    }
+
+    function updateSelectAllButtonState() {
+      const schema = database[queryState.selectedTable].schema;
+      const allSelected = schema.length > 0 && schema.every(col => queryState.selectedColumns.includes(col.name));
+      
+      const btn = document.getElementById("select-all-btn");
+      if (allSelected) {
+        btn.textContent = "선택 해제";
+        btn.className = "text-xs text-rose-400 hover:text-rose-300 font-medium transition duration-200";
+      } else {
+        btn.textContent = "모두 선택";
+        btn.className = "text-xs text-indigo-400 hover:text-indigo-300 font-medium transition duration-200";
+      }
+    }
+
+    // ORDER BY 컬럼 드롭다운 목록 채우기
+    function renderOrderByDropdown() {
+      const select = document.getElementById("orderby-select");
+      select.innerHTML = "";
+      
+      const optionNone = document.createElement("option");
+      optionNone.value = "";
+      optionNone.textContent = "정렬 안함";
+      select.appendChild(optionNone);
+      
+      const schema = database[queryState.selectedTable].schema;
+      schema.forEach(col => {
+        const option = document.createElement("option");
+        option.value = col.name;
+        option.textContent = col.friendlyName;
+        select.appendChild(option);
+      });
+
+      select.value = queryState.orderBy;
+      
+      // Update ASC/DESC buttons styling
+      updateOrderByDirectionButtons();
+    }
+
+    function handleOrderByChange(event) {
+      queryState.orderBy = event.target.value;
+      updateQueryOutput();
+    }
+
+    function setOrderDirection(dir) {
+      queryState.orderDirection = dir;
+      updateOrderByDirectionButtons();
+      updateQueryOutput();
+    }
+
+    function updateOrderByDirectionButtons() {
+      const ascBtn = document.getElementById("dir-asc-btn");
+      const descBtn = document.getElementById("dir-desc-btn");
+      
+      [ascBtn, descBtn].forEach(btn => {
+        btn.classList.remove("bg-slate-800", "text-white", "border-indigo-500/30");
+        btn.classList.add("text-slate-400", "hover:text-white");
+      });
+      
+      if (queryState.orderDirection === "ASC") {
+        ascBtn.classList.remove("text-slate-400", "hover:text-white");
+        ascBtn.classList.add("bg-slate-800", "text-white", "border-indigo-500/30");
+      } else {
+        descBtn.classList.remove("text-slate-400", "hover:text-white");
+        descBtn.classList.add("bg-slate-800", "text-white", "border-indigo-500/30");
+      }
+    }
+
+    // LIMIT 처리
+    function handleLimitChange(event) {
+      const val = parseInt(event.target.value);
+      if (isNaN(val) || val <= 0) {
+        queryState.limit = null;
+      } else {
+        queryState.limit = val;
+      }
+      updateQueryOutput();
+    }
+
+    function clearLimit() {
+      document.getElementById("limit-input").value = "";
+      queryState.limit = null;
+      updateQueryOutput();
+    }
+
+    // ==========================================
+    // 7. WHERE 조건 동적 생성/관리
+    // ==========================================
+    function setGlobalConnector(connector) {
+      queryState.globalConnector = connector;
+      
+      const andBtn = document.getElementById("connector-and-btn");
+      const orBtn = document.getElementById("connector-or-btn");
+      
+      [andBtn, orBtn].forEach(btn => {
+        btn.classList.remove("bg-indigo-600", "text-white");
+        btn.classList.add("text-slate-400");
+      });
+      
+      if (connector === "AND") {
+        andBtn.classList.remove("text-slate-400");
+        andBtn.classList.add("bg-indigo-600", "text-white");
+      } else {
+        orBtn.classList.remove("text-slate-400");
+        orBtn.classList.add("bg-indigo-600", "text-white");
+      }
+      
+      updateQueryOutput();
+    }
+
+    function renderFiltersList() {
+      const container = document.getElementById("where-rows-container");
+      const emptyState = document.getElementById("where-empty-state");
+      
+      container.innerHTML = "";
+      
+      if (queryState.filters.length === 0) {
+        emptyState.classList.remove("hidden");
+      } else {
+        emptyState.classList.add("hidden");
+        
+        queryState.filters.forEach((filter, index) => {
+          const row = buildFilterRowElement(filter, index);
+          container.appendChild(row);
+        });
+      }
+      
+      // Update global connector active state
+      setGlobalConnector(queryState.globalConnector);
+    }
+
+    // Dynamic Filter Row Builder
+    function buildFilterRowElement(filter, index) {
+      const row = document.createElement("div");
+      row.className = "flex flex-col sm:flex-row gap-2 items-stretch sm:items-center p-3 rounded-xl bg-slate-950/45 border border-slate-800 relative group transition hover:border-slate-700/80";
+      
+      // Column Select
+      const colSelect = document.createElement("select");
+      colSelect.className = "flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer focus:outline-none focus:ring-1 focus:ring-indigo-500";
+      
+      const schema = database[queryState.selectedTable].schema;
+      schema.forEach(col => {
+        const opt = document.createElement("option");
+        opt.value = col.name;
+        opt.textContent = col.friendlyName;
+        colSelect.appendChild(opt);
+      });
+      colSelect.value = filter.column;
+      colSelect.onchange = (e) => handleFilterColumnChange(index, e.target.value);
+      
+      // Get current column schema to load correct operators
+      const currentColSchema = schema.find(c => c.name === filter.column) || schema[0];
+      const colType = currentColSchema.type;
+      
+      // Operator Select
+      const opSelect = document.createElement("select");
+      opSelect.className = "w-full sm:w-36 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer focus:outline-none focus:ring-1 focus:ring-indigo-500";
+      
+      const operatorsList = OPERATORS[colType] || OPERATORS.string;
+      operatorsList.forEach(op => {
+        const opt = document.createElement("option");
+        opt.value = op.value;
+        opt.textContent = op.label;
+        opSelect.appendChild(opt);
+      });
+      opSelect.value = filter.operator;
+      opSelect.onchange = (e) => handleFilterOperatorChange(index, e.target.value);
+      
+      // Value Input
+      const valInput = document.createElement("input");
+      valInput.value = filter.value;
+      valInput.className = "flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500";
+      valInput.oninput = (e) => handleFilterValueChange(index, e.target.value);
+      
+      // Adjust placeholder dynamically
+      if (colType === 'date') {
+        valInput.type = "date";
+      } else {
+        valInput.type = "text";
+        if (filter.operator === 'LIKE') {
+          valInput.placeholder = "검색어 입력...";
+        } else if (filter.operator === 'IN') {
+          valInput.placeholder = "값1, 값2 (쉼표로 구분)...";
+        } else {
+          valInput.placeholder = "값 입력...";
+        }
+      }
+      
+      // Delete Button
+      const delBtn = document.createElement("button");
+      delBtn.className = "p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition duration-150 self-end sm:self-auto";
+      delBtn.innerHTML = `
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+        </svg>
+      `;
+      delBtn.onclick = () => removeFilterRow(index);
+      
+      // Connective tag indicator for row indices > 0
+      if (index > 0) {
+        const indicator = document.createElement("div");
+        indicator.className = "absolute -top-3 left-6 px-1.5 py-0.5 rounded text-[8px] font-bold bg-slate-800 text-indigo-400 border border-slate-700/80 pointer-events-none";
+        indicator.textContent = queryState.globalConnector;
+        row.appendChild(indicator);
+      }
+      
+      row.appendChild(colSelect);
+      row.appendChild(opSelect);
+      row.appendChild(valInput);
+      row.appendChild(delBtn);
+      
+      return row;
+    }
+
+    function addFilterRow() {
+      const schema = database[queryState.selectedTable].schema;
+      if (schema.length === 0) return;
+      
+      // Default to first column and its default operator
+      const defaultCol = schema[0].name;
+      const defaultType = schema[0].type;
+      const defaultOp = OPERATORS[defaultType][0].value;
+      
+      const newFilter = {
+        id: Date.now() + Math.random().toString(36).substr(2, 5),
+        column: defaultCol,
+        operator: defaultOp,
+        value: ""
+      };
+      
+      queryState.filters.push(newFilter);
+      renderFiltersList();
+      updateQueryOutput();
+    }
+
+    function removeFilterRow(index) {
+      queryState.filters.splice(index, 1);
+      renderFiltersList();
+      updateQueryOutput();
+    }
+
+    function handleFilterColumnChange(index, value) {
+      const filter = queryState.filters[index];
+      filter.column = value;
+      
+      // Automatically reset operator to match the type of the new column
+      const schema = database[queryState.selectedTable].schema;
+      const colSchema = schema.find(c => c.name === value) || schema[0];
+      filter.operator = OPERATORS[colSchema.type][0].value;
+      
+      // Maintain value if possible or clear
+      filter.value = "";
+      
+      renderFiltersList();
+      updateQueryOutput();
+    }
+
+    function handleFilterOperatorChange(index, value) {
+      queryState.filters[index].operator = value;
+      updateQueryOutput();
+    }
+
+    function handleFilterValueChange(index, value) {
+      queryState.filters[index].value = value;
+      updateQueryOutput();
+    }
+
+    // ==========================================
+    // 8. SQL 생성 및 구문 강조 (Real-time Generator)
+    // ==========================================
+    function generateSQL() {
+      const tableName = queryState.selectedTable;
+      const columns = queryState.selectedColumns.length > 0 
+        ? queryState.selectedColumns.join(", ") 
+        : "*";
+      
+      let sql = `SELECT ${columns}\nFROM ${tableName}`;
+      
+      // Where block
+      if (queryState.filters.length > 0) {
+        const schema = database[tableName].schema;
+        const filterClauses = queryState.filters.map(f => {
+          const colSchema = schema.find(c => c.name === f.column);
+          const colType = colSchema ? colSchema.type : "string";
+          let val = f.value;
+          
+          if (f.operator === 'LIKE') {
+            return `${f.column} LIKE '%${val}%'`;
+          } else if (f.operator === 'IN') {
+            const list = val.split(',')
+              .map(v => v.trim())
+              .map(v => {
+                if (colType === 'number') {
+                  return isNaN(v) || v === "" ? 0 : v;
+                }
+                return `'${v.replace(/'/g, "''")}'`;
+              })
+              .join(', ');
+            return `${f.column} IN (${list || "NULL"})`;
+          } else {
+            // Equal, Inequalities
+            if (colType === 'number') {
+              const numVal = (val === undefined || val === "" || isNaN(val)) ? 0 : parseFloat(val);
+              return `${f.column} ${f.operator} ${numVal}`;
+            } else {
+              // String or Date wrapped in quotes
+              return `${f.column} ${f.operator} '${val.replace(/'/g, "''")}'`;
+            }
+          }
+        });
+        
+        sql += `\nWHERE ${filterClauses.join(`\n  ${queryState.globalConnector} `)}`;
+      }
+      
+      // Order By block
+      if (queryState.orderBy) {
+        sql += `\nORDER BY ${queryState.orderBy} ${queryState.orderDirection}`;
+      }
+      
+      // Limit block
+      if (queryState.limit !== null) {
+        sql += `\nLIMIT ${queryState.limit}`;
+      }
+      
+      sql += ";";
+      return sql;
+    }
+
+    // Custom SQL Token Highlighting Renderer
+    function highlightSQL(sql) {
+      const keywords = ["SELECT", "FROM", "WHERE", "ORDER BY", "LIMIT", "AND", "OR", "ASC", "DESC", "LIKE", "IN"];
+      const tables = Object.keys(database);
+      
+      // Escape HTML special characters
+      let html = sql
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+        
+      // Match Strings
+      html = html.replace(/('[^']*')/g, '<span class="sql-string">$1</span>');
+      
+      // Match Numbers (avoid matching inside strings or tags)
+      // Matches stand-alone digits
+      html = html.replace(/\b(\d+)\b(?![^<]*>)/g, '<span class="sql-number">$1</span>');
+
+      // Highlight keywords
+      keywords.forEach(keyword => {
+        const regex = new RegExp(`\\b${keyword}\\b`, "g");
+        html = html.replace(regex, `<span class="sql-keyword">${keyword}</span>`);
+      });
+
+      // Highlight Table Name
+      tables.forEach(t => {
+        const regex = new RegExp(`\\b${t}\\b`, "g");
+        html = html.replace(regex, `<span class="sql-table">${t}</span>`);
+      });
+
+      // Highlight Columns of Active Table
+      const columns = database[queryState.selectedTable].schema.map(c => c.name);
+      columns.forEach(col => {
+        const regex = new RegExp(`\\b${col}\\b(?![^<]*>)`, "g");
+        html = html.replace(regex, `<span class="sql-column">${col}</span>`);
+      });
+
+      return html;
+    }
+
+    // ==========================================
+    // 9. AI 자연어 번역 해설기 (K-Translation)
+    // ==========================================
+    function translateSQLToKorean() {
+      const table = database[queryState.selectedTable];
+      const columnsText = queryState.selectedColumns.length > 0
+        ? queryState.selectedColumns.map(col => {
+            const colSchema = table.schema.find(c => c.name === col);
+            const title = colSchema ? colSchema.friendlyName.split(" (")[0] : col;
+            return `<strong>${title}(${col})</strong>`;
+          }).join(", ")
+        : "<strong>모든 항목</strong>";
+
+      const tName = table.friendlyName.split(" (")[0];
+      
+      let sentence = `<strong>${tName}</strong> 테이블에서 ${columnsText} 정보를 조회합니다.`;
+
+      // Filter description
+      if (queryState.filters.length > 0) {
+        const filterDescriptions = queryState.filters.map(f => {
+          const colSchema = table.schema.find(c => c.name === f.column);
+          const colTitle = colSchema ? colSchema.friendlyName.split(" (")[0] : f.column;
+          let val = f.value;
+          
+          let opText = "";
+          switch (f.operator) {
+            case "=": opText = `이(가) <strong>'${val}'</strong>인 데이터`; break;
+            case "!=": opText = `이(가) <strong>'${val}'</strong>이(가) 아닌 데이터`; break;
+            case ">": opText = `이(가) <strong>'${val}'</strong>보다 큰 데이터`; break;
+            case "<": opText = `이(가) <strong>'${val}'</strong>보다 작은 데이터`; break;
+            case ">=": opText = `이(가) <strong>'${val}'</strong> 이상인 데이터`; break;
+            case "<=": opText = `이(가) <strong>'${val}'</strong> 이하인 데이터`; break;
+            case "LIKE": opText = `에 <strong>'${val}'</strong> 단어를 포함하는 데이터`; break;
+            case "IN": opText = ` 목록(<strong>${val}</strong>) 중에 포함되는 데이터`; break;
+            default: opText = `이(가) '${val}' 조건에 맞는 데이터`;
+          }
+          return `<strong>${colTitle}</strong>${opText}`;
+        });
+
+        const connectorText = queryState.globalConnector === "AND" ? " 이고, " : " 이거나, ";
+        sentence += `<br>단, 필터 조건은 ${filterDescriptions.join(connectorText)}를 모두 충족하는 행들만 필터링합니다.`;
+      }
+
+      // Sort description
+      if (queryState.orderBy) {
+        const colSchema = table.schema.find(c => c.name === queryState.orderBy);
+        const colTitle = colSchema ? colSchema.friendlyName.split(" (")[0] : queryState.orderBy;
+        const dirText = queryState.orderDirection === "ASC" ? "오름차순(작은 값부터)" : "내림차순(큰 값부터)";
+        sentence += `<br>결과 정렬은 <strong>${colTitle}</strong> 기준 <strong>${dirText}</strong>으로 배치합니다.`;
+      }
+
+      // Limit description
+      if (queryState.limit !== null) {
+        sentence += `<br>조회되는 데이터가 많을 경우 상위 최대 <strong>${queryState.limit}개</strong>의 기록만 가져옵니다.`;
+      }
+
+      return sentence;
+    }
+
+    // ==========================================
+    // 10. 가상 인메모리 쿼리 엔진 (JS Engine)
+    // ==========================================
+    function executeVirtualQuery() {
+      const table = database[queryState.selectedTable];
+      let rows = [...table.data];
+      
+      // 1. WHERE Filtering
+      if (queryState.filters.length > 0) {
+        rows = rows.filter(row => {
+          const schema = table.schema;
+          const matchResults = queryState.filters.map(f => {
+            const colSchema = schema.find(c => c.name === f.column);
+            const colType = colSchema ? colSchema.type : "string";
+            const cellVal = row[f.column];
+            const filterVal = f.value;
+            
+            // Empty filter values check
+            if (filterVal === undefined || filterVal === "") {
+              return true; // Ignore empty filters
+            }
+
+            if (f.operator === '=') {
+              if (colType === 'number') return parseFloat(cellVal) === parseFloat(filterVal);
+              return cellVal.toString().toLowerCase() === filterVal.toLowerCase();
+            }
+            if (f.operator === '!=') {
+              if (colType === 'number') return parseFloat(cellVal) !== parseFloat(filterVal);
+              return cellVal.toString().toLowerCase() !== filterVal.toLowerCase();
+            }
+            if (f.operator === '>') {
+              return colType === 'number' 
+                ? parseFloat(cellVal) > parseFloat(filterVal)
+                : cellVal.toString() > filterVal.toString();
+            }
+            if (f.operator === '<') {
+              return colType === 'number'
+                ? parseFloat(cellVal) < parseFloat(filterVal)
+                : cellVal.toString() < filterVal.toString();
+            }
+            if (f.operator === '>=') {
+              return colType === 'number'
+                ? parseFloat(cellVal) >= parseFloat(filterVal)
+                : cellVal.toString() >= filterVal.toString();
+            }
+            if (f.operator === '<=') {
+              return colType === 'number'
+                ? parseFloat(cellVal) <= parseFloat(filterVal)
+                : cellVal.toString() <= filterVal.toString();
+            }
+            if (f.operator === 'LIKE') {
+              return cellVal.toString().toLowerCase().includes(filterVal.toLowerCase());
+            }
+            if (f.operator === 'IN') {
+              const searchItems = filterVal.split(',').map(item => item.trim().toLowerCase());
+              return searchItems.includes(cellVal.toString().toLowerCase());
+            }
+            return true;
+          });
+
+          // Combine match results based on logical connector
+          if (queryState.globalConnector === "AND") {
+            return matchResults.every(res => res === true);
+          } else {
+            return matchResults.some(res => res === true);
+          }
+        });
+      }
+
+      // 2. ORDER BY Sort
+      if (queryState.orderBy) {
+        const colSchema = table.schema.find(c => c.name === queryState.orderBy);
+        const colType = colSchema ? colSchema.type : "string";
+        const key = queryState.orderBy;
+        const ascModifier = queryState.orderDirection === "ASC" ? 1 : -1;
+
+        rows.sort((a, b) => {
+          let valA = a[key];
+          let valB = b[key];
+          
+          if (colType === 'number') {
+            const numA = parseFloat(valA);
+            const numB = parseFloat(valB);
+            return (numA - numB) * ascModifier;
+          }
+          
+          // String/Date sorting
+          valA = valA.toString().toLowerCase();
+          valB = valB.toString().toLowerCase();
+          if (valA < valB) return -1 * ascModifier;
+          if (valA > valB) return 1 * ascModifier;
+          return 0;
+        });
+      }
+
+      // 3. SELECT Mapping (Filter columns to render, but keep object context)
+      const mappedRows = rows.map(row => {
+        if (queryState.selectedColumns.length === 0) {
+          return row; // SELECT *
+        }
+        
+        const mappedRow = {};
+        queryState.selectedColumns.forEach(col => {
+          mappedRow[col] = row[col];
+        });
+        return mappedRow;
+      });
+
+      // 4. LIMIT
+      if (queryState.limit !== null && queryState.limit > 0) {
+        return mappedRows.slice(0, queryState.limit);
+      }
+
+      return mappedRows;
+    }
+
+    // ==========================================
+    // 11. 결과 화면 렌더링 및 CSV 다운로드
+    // ==========================================
+    function updateQueryOutput() {
+      // 1. Generate SQL
+      const sql = generateSQL();
+      document.getElementById("sql-display-code").innerHTML = highlightSQL(sql);
+      
+      // 2. AI Explain Translation
+      const explanation = translateSQLToKorean();
+      document.getElementById("natural-language-text").innerHTML = explanation;
+      
+      // 3. Execute query and render results
+      const results = executeVirtualQuery();
+      renderLiveResultsTable(results);
+    }
+
+    function renderLiveResultsTable(results) {
+      const countBadge = document.getElementById("results-count-badge");
+      countBadge.textContent = `${results.length}건`;
+      
+      const headerContainer = document.getElementById("table-header");
+      const bodyContainer = document.getElementById("table-body");
+      const emptyState = document.getElementById("table-empty-state");
+      
+      headerContainer.innerHTML = "";
+      bodyContainer.innerHTML = "";
+      
+      if (results.length === 0) {
+        emptyState.classList.remove("hidden");
+        return;
+      }
+      emptyState.classList.add("hidden");
+      
+      // Generate Headers based on active table SELECT columns or keys of first object
+      const tableSchema = database[queryState.selectedTable].schema;
+      const columnsToRender = queryState.selectedColumns.length > 0
+        ? queryState.selectedColumns
+        : tableSchema.map(col => col.name);
+        
+      const trHeader = document.createElement("tr");
+      columnsToRender.forEach(col => {
+        const th = document.createElement("th");
+        th.className = "px-4 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800";
+        
+        const colSchema = tableSchema.find(c => c.name === col);
+        const title = colSchema ? colSchema.friendlyName.split(" (")[0] : col;
+        
+        th.innerHTML = `${title}<div class="text-[9px] font-mono text-slate-500 font-normal leading-tight">${col}</div>`;
+        trHeader.appendChild(th);
+      });
+      headerContainer.appendChild(trHeader);
+
+      // Render Rows
+      results.forEach((row, rIndex) => {
+        const trRow = document.createElement("tr");
+        trRow.className = rIndex % 2 === 0 
+          ? "bg-slate-900/40 hover:bg-slate-800/40 transition duration-150" 
+          : "bg-slate-950/20 hover:bg-slate-800/40 transition duration-150";
+          
+        columnsToRender.forEach(col => {
+          const td = document.createElement("td");
+          td.className = "px-4 py-3 font-normal text-slate-200 border-b border-slate-800/40 whitespace-nowrap";
+          
+          let val = row[col];
+          if (val === undefined || val === null) val = "";
+          
+          // Format numeric strings for alignment/readability
+          const colSchema = tableSchema.find(c => c.name === col);
+          if (colSchema && colSchema.type === 'number' && !isNaN(val) && val !== "") {
+            td.classList.add("text-right", "font-mono");
+            td.textContent = Number(val).toLocaleString();
+          } else {
+            td.textContent = val;
+          }
+          
+          trRow.appendChild(td);
+        });
+        bodyContainer.appendChild(trRow);
+      });
+    }
+
+    // Export query results to CSV
+    function exportToCSV() {
+      const results = executeVirtualQuery();
+      if (results.length === 0) {
+        showToast("다운로드할 결과 데이터가 없습니다.", true);
+        return;
+      }
+
+      const tableSchema = database[queryState.selectedTable].schema;
+      const columns = queryState.selectedColumns.length > 0
+        ? queryState.selectedColumns
+        : tableSchema.map(col => col.name);
+
+      // Construct CSV content string (including UTF-8 BOM for Excel support)
+      let csvContent = "\uFEFF";
+      
+      // Header row
+      csvContent += columns.join(",") + "\n";
+      
+      // Body rows
+      results.forEach(row => {
+        const line = columns.map(col => {
+          let cell = row[col] === undefined || row[col] === null ? "" : row[col].toString();
+          
+          // Escape quotes and wrap in quotes if contains comma/quotes/newlines
+          if (cell.includes(",") || cell.includes('"') || cell.includes("\n") || cell.includes("\r")) {
+            cell = `"${cell.replace(/"/g, '""')}"`;
+          }
+          return cell;
+        });
+        csvContent += line.join(",") + "\n";
+      });
+
+      // Trigger file download
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      
+      const timestamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `query_result_${queryState.selectedTable}_${timestamp}.csv`);
+      link.style.visibility = 'hidden';
+      
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      showToast("CSV 파일이 성공적으로 다운로드되었습니다.");
+    }
+
+    // ==========================================
+    // 12. 공통 유틸리티 (Copy to Clipboard & Toast)
+    // ==========================================
+    function copySQLToClipboard() {
+      const sqlText = generateSQL();
+      navigator.clipboard.writeText(sqlText).then(() => {
+        // Change copy button UI temporarily
+        const btnText = document.getElementById("copy-btn-text");
+        const btnIcon = document.getElementById("copy-icon");
+        const btn = document.getElementById("copy-sql-btn");
+        
+        btnText.textContent = "복사 완료!";
+        btn.classList.add("bg-emerald-600", "border-emerald-500", "copied-pulse");
+        btn.classList.remove("bg-slate-800", "border-slate-700/80");
+        
+        btnIcon.innerHTML = `
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+        `;
+        
+        showToast("SQL 쿼리가 클립보드에 복사되었습니다.");
+
+        setTimeout(() => {
+          btnText.textContent = "복사하기";
+          btn.classList.remove("bg-emerald-600", "border-emerald-500", "copied-pulse");
+          btn.classList.add("bg-slate-800", "border-slate-700/80");
+          
+          btnIcon.innerHTML = `
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+          `;
+        }, 2000);
+      }).catch(err => {
+        console.error("Clipboard copy failed", err);
+        showToast("복사에 실패했습니다.", true);
+      });
+    }
+
+    function showToast(message, isError = false) {
+      const toast = document.getElementById("toast");
+      const msg = document.getElementById("toast-message");
+      
+      msg.textContent = message;
+      
+      if (isError) {
+        toast.classList.remove("bg-indigo-600", "border-indigo-400/30");
+        toast.classList.add("bg-rose-600", "border-rose-400/30");
+      } else {
+        toast.classList.remove("bg-rose-600", "border-rose-400/30");
+        toast.classList.add("bg-indigo-600", "border-indigo-400/30");
+      }
+      
+      toast.classList.remove("translate-y-20", "opacity-0");
+      toast.classList.add("translate-y-0", "opacity-100");
+      
+      setTimeout(() => {
+        toast.classList.remove("translate-y-0", "opacity-100");
+        toast.classList.add("translate-y-20", "opacity-0");
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
